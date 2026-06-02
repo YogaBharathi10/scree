@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>StreamRoom — Live Screen Share</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #7c3aed;
+    --accent2: #06b6d4;
+    --accent-glow: rgba(124,58,237,0.3);
+    --text: #f0f0ff;
+    --text-muted: #6b6b8a;
+    --red: #ef4444;
+    --green: #22c55e;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Animated background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(124,58,237,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(124,58,237,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(ellipse at 30% 20%, rgba(124,58,237,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 70% 80%, rgba(6,182,212,0.06) 0%, transparent 50%);
+    pointer-events: none;
+    z-index: 0;
+    animation: bgShift 20s ease-in-out infinite alternate;
+  }
+
+  @keyframes bgShift {
+    from { transform: translate(0,0); }
+    to { transform: translate(2%, 1%); }
+  }
+
+  /* Pages */
+  .page { position: relative; z-index: 1; }
+  .page.hidden { display: none; }
+
+  /* ===== LOBBY ===== */
+  #lobby {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 24px;
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(2rem, 6vw, 3.5rem);
+    font-weight: 700;
+    letter-spacing: -2px;
+    margin-bottom: 8px;
+    background: linear-gradient(135deg, #7c3aed, #06b6d4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .tagline {
+    color: var(--text-muted);
+    font-size: 1rem;
+    margin-bottom: 56px;
+    letter-spacing: 0.05em;
+    font-weight: 300;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px;
+    width: 100%;
+    max-width: 420px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(124,58,237,0.6), transparent);
+  }
+
+  .card-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 24px;
+  }
+
+  .btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px 20px;
+    border-radius: var(--radius);
+    border: none;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(255,255,255,0);
+    transition: background 0.2s;
+  }
+
+  .btn:hover::after { background: rgba(255,255,255,0.06); }
+  .btn:active { transform: scale(0.98); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #7c3aed, #5b21b6);
+    color: white;
+    box-shadow: 0 0 24px var(--accent-glow);
+  }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-danger {
+    background: linear-gradient(135deg, #dc2626, #991b1b);
+    color: white;
+  }
+
+  .btn-success {
+    background: linear-gradient(135deg, #16a34a, #15803d);
+    color: white;
+  }
+
+  .btn-sm {
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    width: auto;
+    border-radius: 8px;
+  }
+
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 20px 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    font-family: 'Space Mono', monospace;
+  }
+  .divider::before, .divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .input {
+    width: 100%;
+    padding: 13px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 1rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    margin-bottom: 12px;
+  }
+
+  .input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-glow);
+  }
+
+  .input::placeholder {
+    color: var(--text-muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* ===== ROOM ===== */
+  #room {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+
+  .room-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+    flex-wrap: wrap;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+
+  .room-id-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    color: var(--accent2);
+    cursor: pointer;
+    transition: background 0.2s;
+    user-select: none;
+  }
+
+  .room-id-badge:hover { background: #1e1e2e; }
+
+  .room-id-badge .copy-icon { font-size: 0.75rem; opacity: 0.6; }
+
+  .viewer-count {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+  }
+
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s infinite;
+  }
+
+  .dot.off { background: var(--text-muted); animation: none; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+  /* Video area */
+  .video-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    position: relative;
+  }
+
+  .video-container {
+    width: 100%;
+    max-width: 1200px;
+    position: relative;
+    background: #000;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    box-shadow: 0 0 40px rgba(0,0,0,0.6);
+    aspect-ratio: 16/9;
+  }
+
+  #remoteVideo, #localPreview {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    display: block;
+  }
+
+  /* Mobile: allow non-portrait video to fill properly */
+  @media (max-width: 640px) {
+    #remoteVideo, #localPreview {
+      object-fit: contain;
+    }
+  }
+
+  .no-stream {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    color: var(--text-muted);
+  }
+
+  .no-stream-icon {
+    font-size: 3rem;
+    opacity: 0.3;
+  }
+
+  .no-stream p {
+    font-size: 0.9rem;
+    text-align: center;
+    max-width: 220px;
+    line-height: 1.5;
+  }
+
+  .stream-label {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--text);
+    display: none;
+  }
+
+  /* Controls bar */
+  .controls {
+    padding: 16px 20px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    font-size: 0.9rem;
+    z-index: 1000;
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast.success { border-color: var(--green); color: var(--green); }
+  .toast.error { border-color: var(--red); color: var(--red); }
+  .toast.info { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Status badge */
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    letter-spacing: 0.05em;
+  }
+  .status-badge.live { background: rgba(239,68,68,0.15); color: var(--red); border: 1px solid rgba(239,68,68,0.3); }
+  .status-badge.waiting { background: rgba(107,107,138,0.15); color: var(--text-muted); border: 1px solid var(--border); }
+
+  /* Role label */
+  .role-label {
+    font-size: 0.75rem;
+    font-family: 'Space Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }
+
+  /* Responsive */
+  @media (max-width: 480px) {
+    .room-header { padding: 12px; }
+    .controls { padding: 12px; gap: 8px; }
+    .btn { font-size: 0.9rem; }
+    .video-area { padding: 12px; }
+  }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 16px; height: 16px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Intro animation */
+  .fade-up {
+    opacity: 0;
+    transform: translateY(20px);
+    animation: fadeUp 0.5s ease forwards;
+  }
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .delay-1 { animation-delay: 0.1s; }
+  .delay-2 { animation-delay: 0.2s; }
+  .delay-3 { animation-delay: 0.3s; }
+</style>
+</head>
+<body>
+
+<!-- LOBBY PAGE -->
+<div id="lobby" class="page">
+  <h1 class="logo fade-up">StreamRoom</h1>
+  <p class="tagline fade-up delay-1">Live screen sharing · No installs · Instant</p>
+
+  <div class="card fade-up delay-2">
+    <p class="card-title">Start or join a session</p>
+
+    <button class="btn btn-primary" id="createRoomBtn">
+      <span>🖥️</span> Create Room as Host
+    </button>
+
+    <div class="divider">or join existing</div>
+
+    <input class="input" id="roomIdInput" type="text" maxlength="6" placeholder="Enter Room ID" autocomplete="off" spellcheck="false">
+    <button class="btn btn-secondary" id="joinRoomBtn">
+      <span>👁️</span> Join Room
+    </button>
+  </div>
+</div>
+
+<!-- ROOM PAGE -->
+<div id="room" class="page hidden">
+  <div class="room-header">
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <span class="role-label" id="roleLabel">HOST</span>
+      <div class="room-id-badge" id="roomIdBadge" title="Click to copy Room ID">
+        <span id="roomIdDisplay">——</span>
+        <span class="copy-icon">⎘</span>
+      </div>
+      <span class="status-badge waiting" id="streamStatus">● IDLE</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div class="viewer-count">
+        <span class="dot off" id="liveIndicator"></span>
+        <span id="viewerCount">0 viewers</span>
+      </div>
+      <button class="btn btn-secondary btn-sm" id="leaveBtn">Leave</button>
+    </div>
+  </div>
+
+  <div class="video-area">
+    <div class="video-container" id="videoContainer">
+      <video id="localPreview" autoplay muted playsinline style="display:none;"></video>
+      <video id="remoteVideo" autoplay playsinline style="display:none;"></video>
+      <div class="no-stream" id="noStream">
+        <div class="no-stream-icon">📡</div>
+        <p id="noStreamText">Waiting for host to share screen…</p>
+      </div>
+      <div class="stream-label" id="streamLabel">LIVE</div>
+    </div>
+  </div>
+
+  <div class="controls" id="controls">
+    <!-- Host controls injected by JS -->
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ============================================================
+// CONFIGURATION
+// ============================================================
+const ICE_SERVERS = {
+  iceServers: [
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+  ]
+};
+
+// ============================================================
+// STATE
+// ============================================================
+let socket;
+let roomId = null;
+let isHost = false;
+let localStream = null;
+let peerConnections = new Map(); // viewerId -> RTCPeerConnection
+let viewerPc = null; // for viewer: single RTCPeerConnection to host
+let viewerCount = 0;
+let isSharing = false;
+
+// ============================================================
+// UI HELPERS
+// ============================================================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
+  document.getElementById(id).classList.remove('hidden');
+}
+
+let toastTimer;
+function showToast(msg, type = 'info') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+function setStreamStatus(live) {
+  const el = document.getElementById('streamStatus');
+  const dot = document.getElementById('liveIndicator');
+  if (live) {
+    el.className = 'status-badge live';
+    el.textContent = '● LIVE';
+    dot.className = 'dot';
+  } else {
+    el.className = 'status-badge waiting';
+    el.textContent = '● IDLE';
+    dot.className = 'dot off';
+  }
+}
+
+function updateViewerCount(n) {
+  viewerCount = n;
+  document.getElementById('viewerCount').textContent = `${n} viewer${n !== 1 ? 's' : ''}`;
+}
+
+// ============================================================
+// SOCKET CONNECTION
+// ============================================================
+function connectSocket() {
+  socket = io({ transports: ['websocket', 'polling'] });
+
+  socket.on('connect', () => console.log('Socket connected:', socket.id));
+  socket.on('disconnect', () => showToast('Disconnected from server', 'error'));
+
+  // HOST: a viewer joined — create offer for them
+  socket.on('viewer-joined', async ({ viewerId }) => {
+    if (!isHost) return;
+    updateViewerCount(viewerCount + 1);
+    showToast(`Viewer joined`, 'info');
+    if (isSharing && localStream) {
+      await createOfferForViewer(viewerId);
+    }
+  });
+
+  socket.on('viewer-left', ({ viewerId }) => {
+    if (!isHost) return;
+    const pc = peerConnections.get(viewerId);
+    if (pc) { pc.close(); peerConnections.delete(viewerId); }
+    updateViewerCount(Math.max(0, viewerCount - 1));
+  });
+
+  // VIEWER: host started sharing
+  socket.on('host-sharing-started', async ({ hostId }) => {
+    if (isHost) return;
+    showToast('Host started sharing', 'info');
+    await setupViewerPc(hostId);
+  });
+
+  // VIEWER: host stopped
+  socket.on('host-sharing-stopped', () => {
+    if (isHost) return;
+    stopRemoteVideo();
+    showToast('Host stopped sharing', 'info');
+  });
+
+  // WebRTC signaling
+  socket.on('offer', async ({ from, offer }) => {
+    if (isHost) return;
+    await handleOffer(from, offer);
+  });
+
+  socket.on('answer', async ({ from, answer }) => {
+    if (!isHost) return;
+    const pc = peerConnections.get(from);
+    if (pc) {
+      try { await pc.setRemoteDescription(new RTCSessionDescription(answer)); }
+      catch(e) { console.error('setRemoteDescription answer error:', e); }
+    }
+  });
+
+  socket.on('ice-candidate', async ({ from, candidate }) => {
+    if (isHost) {
+      const pc = peerConnections.get(from);
+      if (pc && candidate) {
+        try { await pc.addIceCandidate(new RTCIceCandidate(candidate)); }
+        catch(e) {}
+      }
+    } else {
+      if (viewerPc && candidate) {
+        try { await viewerPc.addIceCandidate(new RTCIceCandidate(candidate)); }
+        catch(e) {}
+      }
+    }
+  });
+
+  // Room closed (host left)
+  socket.on('room-closed', () => {
+    showToast('Room closed by host', 'error');
+    resetToLobby();
+  });
+
+  // Sync events
+  socket.on('sync-play', () => {
+    const v = document.getElementById('remoteVideo');
+    if (v && v.paused) v.play().catch(() => {});
+  });
+
+  socket.on('sync-pause', () => {
+    const v = document.getElementById('remoteVideo');
+    if (v && !v.paused) v.pause();
+  });
+
+  socket.on('sync-seek', ({ time }) => {
+    const v = document.getElementById('remoteVideo');
+    if (v) v.currentTime = time;
+  });
+}
+
+// ============================================================
+// HOST: Create PeerConnection for a specific viewer
+// ============================================================
+async function createOfferForViewer(viewerId) {
+  const pc = new RTCPeerConnection(ICE_SERVERS);
+  peerConnections.set(viewerId, pc);
+
+  // Add all tracks from screen stream
+  localStream.getTracks().forEach(track => {
+    pc.addTrack(track, localStream);
+  });
+
+  pc.onicecandidate = ({ candidate }) => {
+    if (candidate) {
+      socket.emit('ice-candidate', { to: viewerId, candidate });
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    console.log(`Peer ${viewerId} state:`, pc.connectionState);
+    if (pc.connectionState === 'failed') {
+      pc.close();
+      peerConnections.delete(viewerId);
+    }
+  };
+
+  try {
+    const offer = await pc.createOffer({
+      offerToReceiveVideo: false,
+      offerToReceiveAudio: false
+    });
+    await pc.setLocalDescription(offer);
+    socket.emit('offer', { to: viewerId, offer: pc.localDescription });
+  } catch(e) {
+    console.error('createOffer error:', e);
+  }
+}
+
+// ============================================================
+// VIEWER: Handle incoming offer from host
+// ============================================================
+async function setupViewerPc(hostId) {
+  if (viewerPc) { viewerPc.close(); viewerPc = null; }
+
+  viewerPc = new RTCPeerConnection(ICE_SERVERS);
+
+  viewerPc.onicecandidate = ({ candidate }) => {
+    if (candidate) {
+      socket.emit('ice-candidate', { to: hostId, candidate });
+    }
+  };
+
+  viewerPc.ontrack = (event) => {
+    console.log('ontrack fired', event.streams);
+    const stream = event.streams[0] || new MediaStream([event.track]);
+    showRemoteStream(stream);
+  };
+
+  viewerPc.onconnectionstatechange = () => {
+    console.log('Viewer PC state:', viewerPc.connectionState);
+    if (viewerPc.connectionState === 'connected') {
+      showToast('Connected to stream', 'success');
+    }
+  };
+}
+
+async function handleOffer(from, offer) {
+  if (!viewerPc) await setupViewerPc(from);
+
+  try {
+    await viewerPc.setRemoteDescription(new RTCSessionDescription(offer));
+    const answer = await viewerPc.createAnswer();
+    await viewerPc.setLocalDescription(answer);
+    socket.emit('answer', { to: from, answer: viewerPc.localDescription });
+  } catch(e) {
+    console.error('handleOffer error:', e);
+  }
+}
+
+// ============================================================
+// VIDEO DISPLAY
+// ============================================================
+function showRemoteStream(stream) {
+  const video = document.getElementById('remoteVideo');
+  const noStream = document.getElementById('noStream');
+  const label = document.getElementById('streamLabel');
+
+  video.srcObject = stream;
+  video.style.display = 'block';
+  noStream.style.display = 'none';
+  label.style.display = 'block';
+  setStreamStatus(true);
+
+  // Mobile Chrome fix: must call play() after srcObject assignment
+  video.load();
+  const playPromise = video.play();
+  if (playPromise !== undefined) {
+    playPromise.catch(err => {
+      console.warn('Autoplay blocked, showing play button:', err);
+      showPlayOverlay(video);
+    });
+  }
+
+  stream.getTracks().forEach(track => {
+    track.onended = () => stopRemoteVideo();
+  });
+}
+
+function showPlayOverlay(video) {
+  // Create a tap-to-play overlay for autoplay-blocked browsers
+  const existing = document.getElementById('playOverlay');
+  if (existing) return;
+  const overlay = document.createElement('div');
+  overlay.id = 'playOverlay';
+  overlay.style.cssText = `
+    position:absolute;inset:0;display:flex;align-items:center;
+    justify-content:center;background:rgba(0,0,0,0.5);cursor:pointer;z-index:5;
+    font-size:4rem;
+  `;
+  overlay.innerHTML = '▶️';
+  overlay.onclick = () => {
+    video.play().then(() => overlay.remove()).catch(console.error);
+  };
+  document.getElementById('videoContainer').appendChild(overlay);
+}
+
+function stopRemoteVideo() {
+  const video = document.getElementById('remoteVideo');
+  video.srcObject = null;
+  video.style.display = 'none';
+  document.getElementById('noStream').style.display = 'flex';
+  document.getElementById('streamLabel').style.display = 'none';
+  setStreamStatus(false);
+}
+
+// ============================================================
+// HOST: Screen share
+// ============================================================
+async function startSharing() {
+  try {
+    const btn = document.getElementById('shareBtn');
+    btn.innerHTML = '<span class="spinner"></span> Capturing…';
+    btn.disabled = true;
+
+    // getDisplayMedia works only on desktop Chrome/Firefox/Edge
+    // On mobile Chrome, this will use the native screen capture
+    const constraints = {
+      video: {
+        cursor: 'always',
+        frameRate: { ideal: 30 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 }
+      },
+      audio: true  // capture system audio if available
+    };
+
+    localStream = await navigator.mediaDevices.getDisplayMedia(constraints);
+
+    // Show local preview
+    const preview = document.getElementById('localPreview');
+    preview.srcObject = localStream;
+    preview.style.display = 'block';
+    document.getElementById('noStream').style.display = 'none';
+    document.getElementById('streamLabel').style.display = 'block';
+    document.getElementById('streamLabel').textContent = 'YOUR SCREEN (preview)';
+
+    isSharing = true;
+    setStreamStatus(true);
+
+    btn.innerHTML = '⏹ Stop Sharing';
+    btn.className = 'btn btn-danger';
+    btn.disabled = false;
+    btn.onclick = stopSharing;
+
+    // Tell server sharing started — server will notify all viewers
+    socket.emit('sharing-started');
+
+    // Create offers for all currently connected viewers
+    // (viewers who were already in the room)
+    // Note: We track viewers via viewer-joined, so on sharing-started
+    // we need to re-offer all existing peers.
+    // The server already emits host-sharing-started to viewers,
+    // who then signal back via viewer-joined is not triggered again.
+    // Instead: emit a special re-join trigger.
+    socket.emit('request-viewers-reconnect');
+
+    // Handle stream ending (user clicks "Stop sharing" in browser chrome)
+    localStream.getVideoTracks()[0].onended = () => {
+      stopSharing();
+    };
+
+    showToast('Screen sharing started!', 'success');
+  } catch(e) {
+    console.error('getDisplayMedia error:', e);
+    const btn = document.getElementById('shareBtn');
+    if (btn) {
+      btn.innerHTML = '🖥️ Share Screen';
+      btn.disabled = false;
+    }
+    if (e.name !== 'NotAllowedError') {
+      showToast('Could not capture screen: ' + e.message, 'error');
+    }
+  }
+}
+
+async function stopSharing() {
+  if (localStream) {
+    localStream.getTracks().forEach(t => t.stop());
+    localStream = null;
+  }
+
+  peerConnections.forEach((pc) => pc.close());
+  peerConnections.clear();
+
+  const preview = document.getElementById('localPreview');
+  preview.srcObject = null;
+  preview.style.display = 'none';
+
+  document.getElementById('noStream').style.display = 'flex';
+  document.getElementById('noStreamText').textContent = 'Click "Share Screen" to begin sharing.';
+  document.getElementById('streamLabel').style.display = 'none';
+
+  isSharing = false;
+  setStreamStatus(false);
+
+  socket.emit('sharing-stopped');
+
+  const btn = document.getElementById('shareBtn');
+  if (btn) {
+    btn.innerHTML = '🖥️ Share Screen';
+    btn.className = 'btn btn-primary';
+    btn.onclick = startSharing;
+  }
+
+  showToast('Screen sharing stopped', 'info');
+}
+
+// ============================================================
+// ROOM SETUP
+// ============================================================
+function enterRoom(id, host) {
+  roomId = id;
+  isHost = host;
+
+  document.getElementById('roomIdDisplay').textContent = id;
+  document.getElementById('roleLabel').textContent = host ? 'HOST' : 'VIEWER';
+  document.getElementById('noStreamText').textContent = host
+    ? 'Click "Share Screen" to begin sharing.'
+    : 'Waiting for host to share screen…';
+
+  // Copy room ID on click
+  document.getElementById('roomIdBadge').onclick = () => {
+    navigator.clipboard.writeText(id).then(() => showToast('Room ID copied!', 'success'));
+  };
+
+  // Build controls
+  const controls = document.getElementById('controls');
+  if (host) {
+    controls.innerHTML = `
+      <button class="btn btn-primary" id="shareBtn" onclick="startSharing()">🖥️ Share Screen</button>
+    `;
+  } else {
+    controls.innerHTML = `
+      <span style="color:var(--text-muted);font-size:0.85rem;">Viewer mode — stream will appear automatically</span>
+    `;
+  }
+
+  showPage('room');
+  updateViewerCount(0);
+}
+
+function resetToLobby() {
+  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
+  peerConnections.forEach(pc => pc.close());
+  peerConnections.clear();
+  if (viewerPc) { viewerPc.close(); viewerPc = null; }
+  stopRemoteVideo();
+  isSharing = false;
+  roomId = null;
+  viewerCount = 0;
+  showPage('lobby');
+}
+
+// ============================================================
+// LOBBY ACTIONS
+// ============================================================
+document.getElementById('createRoomBtn').onclick = async () => {
+  if (!socket) connectSocket();
+  socket.emit('create-room', ({ roomId: id }) => {
+    if (!id) return showToast('Failed to create room', 'error');
+    showToast(`Room ${id} created!`, 'success');
+    enterRoom(id, true);
+  });
+};
+
+document.getElementById('joinRoomBtn').onclick = () => {
+  const id = document.getElementById('roomIdInput').value.trim().toUpperCase();
+  if (!id || id.length < 4) return showToast('Enter a valid Room ID', 'error');
+  if (!socket) connectSocket();
+  socket.emit('join-room', { roomId: id }, (res) => {
+    if (res.error) return showToast(res.error, 'error');
+    enterRoom(id, false);
+    if (res.isSharing) {
+      showToast('Host is already sharing, connecting…', 'info');
+    }
+  });
+};
+
+document.getElementById('roomIdInput').onkeydown = (e) => {
+  if (e.key === 'Enter') document.getElementById('joinRoomBtn').click();
+};
+
+document.getElementById('leaveBtn').onclick = () => {
+  if (socket) socket.disconnect();
+  socket = null;
+  resetToLobby();
+  connectSocket();
+};
+
+// ============================================================
+// INIT
+// ============================================================
+connectSocket();
+</script>
+</body>
+</html>
